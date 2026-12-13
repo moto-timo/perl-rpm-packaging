@@ -30,6 +30,14 @@ perl(Lambda)
 perl(Replace::Slash::Colon)
 perl(Theta)
 EOM
+    heredoc => <<'EOM',
+perl(Bitwise::Operator)
+perl(More::Then::Two::MarkR)
+perl(Not::Hang)
+perl(Not::In::HeredocR)
+perl(THATR)
+perl(constant)
+EOM
     list => <<'EOM',
 perl(Alpha)
 perl(Another::Crazy::Module)
