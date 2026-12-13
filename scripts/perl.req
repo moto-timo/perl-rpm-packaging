@@ -111,6 +111,14 @@ sub normalversion {
 
 sub add_require {
   my ($module, $newver) = @_;
+
+  # __EXAMPLE__ is not valid requirement
+  return if ($module =~ m/^__[A-Z]+__$/o);
+
+  # To prevent that module does not end with '::'
+  # Example:  use base Object::Event::;
+  $module =~ s/::$//;
+
   my $oldver = $require{$module};
   if ($oldver) {
     $require{$module} = $newver
@@ -188,6 +196,8 @@ sub process_file {
     }
 
     my $modver_re = qr/[.0-9]+/;
+    my $begin_re = qr#qw\s*[(\/'"!|{\[]\s*|qq?\s*[(\/'"!|{\[]\s*|['"]#;
+    my $end_re   = qr#[)\/"'!|}\]]#;
 
     #
     # The (require|use) match further down in this subroutine will match lines
@@ -230,15 +240,51 @@ sub process_file {
 
 
         (m/^(\s*)         # we hope the inclusion starts the line
+         (?:BEGIN\s*\{\s*)? # but we accept an optional BEGIN { as used in Module::Loaded
          (require|use)\s+(?!\{)     # do not want 'do {' loops
          # quotes around name are always legal
-         ['"]?([\w:\.\/]+?)['"]?[\t; ]
+         (?:$begin_re?\s*([\w:\/\.]+?)\s*$end_re?|
+            ([\w:\.]+?))[^\w]*?
+         [\t; \n]
          # the syntax for 'use' allows version requirements
+         \s*($modver_re)?\s*
+         # catch parameter like '-norequire,'
+         (-[\w,]+)?\s*
          # the latter part is for "use base qw(Foo)" and friends special case
-         \s*($modver_re|(qw\s*[(\/'"]\s*|['"])[^)\/"'\$]*?\s*[)\/"'])?
+         (?:$begin_re\s*
+          ([^)\/"'\$!|}]*?)
+          \s*$end_re|
+          (?:qw<|qq?<)([^>]*?)>|([\w\:]+)|)\s*(.*)
          /x)
        ) {
-      my ($whitespace, $statement, $module, $version) = ($1, $2, $3, $4);
+      my ($whitespace, $statement, $module, $version, $params, $list, $rest) = ($1, $2, $3 || $4, $5, $6, $7 || $8 || $9, $10);
+      $version = undef if (defined($version) && $version eq '');
+
+      # Ignore line which contains direct method calls
+      # use base __PACKAGE__->subroutine(...);
+      $list = "" if ((defined($list) && $list =~ /^[^;#]*?->/) || $rest =~ /^[^;#]*?->/);
+
+      #
+      # Executed in case that multiline q{} quoted sections is used for
+      # list of modules
+      if (defined($list) && $list =~ /^q[qxwr]?$/) {
+        $list = "";
+        if ($rest =~ m/^\s*([{([#|!\/])\s*([^})\]#|!\/]*)$/) {
+          $tag  = $1;
+          $list = $2;
+          chomp($list);
+          $tag  =~ tr/{\(\[\#|!\//})]#|!\//;
+          $tag  = quotemeta($tag);
+          while (<FILE>) {
+            my $line = $_;
+            chomp($line);
+            if ($line =~ m/^\s*(.*?)$tag/) {
+              $list .= ' ' . $1 if ($1 ne '');
+              last;
+            } else { $list .= ' ' . $line; }
+          }
+        }
+      }
 
       # we only consider require statements that are flushed against
       # the left edge. any other require statements give too many
@@ -253,6 +299,9 @@ sub process_file {
 
       ($module =~ m/\$/) && next;
 
+      # ignore variables
+      ($module =~ m/^\s*[\$%@\*]/) && next;
+
       # skip if the phrase was "use of" -- shows up in gimp-perl, et al.
       next if $module eq 'of';
 
@@ -263,10 +312,9 @@ sub process_file {
       ($module  =~ m/[,>]$/) && next;
 
       # if the module name starts in a dot it is not a module name.
-      # Is this necessary?  Please give me an example if you turn this
-      # back on.
+      # BEGIN {require './t/lifecycles/utils.pl'};
 
-      #      ($module =~ m/^\./) && next;
+      ($module =~ m/^\./) && next;
 
       # if the module starts with /, it is an absolute path to a file
       if ($module =~ m(^/)) {
@@ -280,12 +328,13 @@ sub process_file {
       $module =~ s/\(.*$//;
 
       # if the module ends with .pm, strip it to leave only basename.
-      $module =~ s/\.pm$//;
+      # .pm files are not accepted by 'use'
+      ($module =~ s/\.pm$// && $statement eq 'use' ) && next;
 
       # some perl programmers write 'require URI/URL;' when
       # they mean 'require URI::URL;'
 
-      $module =~ s/\//::/;
+      ($module =~ s/\//::/g && $statement eq 'use' ) && next;
 
       # trim off trailing parentheses if any.  Sometimes people pass
       # the module an empty list.
@@ -323,18 +372,24 @@ sub process_file {
 
       ($module =~ m/\.ph$/) && next;
 
-      # use base|parent qw(Foo) dependencies
-      if ($statement eq "use" && ($module eq "base" || $module eq "parent")) {
-        add_require($module, undef);
-        if ($version =~ /^qw\s*[(\/'"]\s*([^)\/"']+?)\s*[)\/"']/) {
-          add_require($_, undef) for split(' ', $1);
-        }
-        elsif ($version =~ /(["'])([^"']+)\1/) {
-          add_require($2, undef);
+      # use base qw(Foo) dependencies
+      # use aliased qw(Foo::Bar) dependencies
+      if ($statement eq "use" && ($module eq "base" || $module eq "aliased")) {
+        add_require($module, $version);
+        if (defined($list) && $list ne "") {
+          add_require($_, undef) for split(' ', $list);
         }
         next;
       }
-      $version = undef unless $version =~ /^$modver_re$/o;
+      # use parent -norequire, 'No::Version'; # $params == "-norequire,"
+      # use parent qw/-norequire XML::XPath::Node/; # $list == "-norequire XML::XPath::Node"
+      if ($statement eq "use" && $module eq "parent") {
+        add_require($module, $version);
+        if (defined($list) && $list ne "" && $list !~ /-norequire/ && (!defined($params) || $params !~ /-norequire/)) {
+          add_require($_, undef) for split(' ', $list);
+        }
+        next;
+      }
 
       add_require($module, $version);
     }
