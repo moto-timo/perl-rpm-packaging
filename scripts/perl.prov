@@ -210,15 +210,22 @@ sub process_file {
     # or with the new "our" pragma you could (read will) see:
     #
     #    our $VERSION = '1.00'
-    if ($package && m/^\s*(our\s+)?\$(\Q$package\E::)?VERSION\s*=\s+/) {
+    #    use version; our $VERSION = version->new('0.33');
+    #    our $XS_VERSION = our $VERSION = "1.633";
+    #    $Template::VERSION ="3.45";
+    if ($package && m/^(?:\s*use\s+version\s*;)?\s*(?:[^#=]*=[^=~>]|)?\s*(?:our\s+)?\$(?:\Q$package\E::)?VERSION\s*=([^=~>]\s*[^;]*)/) {
+      my $version_str = $1;
 
       # first see if the version string contains the string
       # '$Revision' this often causes bizarre strings and is the most
       # common method of non static numbering.
 
-      if (m/\$Revision: (\d+[.0-9]+)/) {
+      if ($version_str =~ m/\$Revision: (\d+[.0-9]+)/) {
         $version = $1;
-      } elsif (m/=\s*['"]?(\d+[._0-9]+)['"]?/) {
+      } elsif ($version_str =~ m/\$Id: \S+ (\d+[.0-9]*) /) {
+        # (qw$Id: Header.pm 2042 2025-12-24 10:23:11Z willem $)[2]
+        $version = $1;
+      } elsif ($version_str =~ m/^\s*(?:(?:version->(?:new|declare|parse)|qv)\(\s*)?['"]?v?(\d+(?:\.[._0-9]*)?)/) {
 
         # look for a static number hard coded in the script
 

@@ -87,4 +87,9 @@ EOM
     };
 };
 
+subtest id => sub {
+    my $out = qx{$^X $prov $data/versions/Id.pm};
+    is $out, "perl(Revision::Id) = 2042\n", q{perl.prov version from $Id: keyword};
+};
+
 done_testing;
