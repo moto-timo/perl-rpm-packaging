@@ -12,4 +12,9 @@ is $out, <<'EOM', 'use inside multi-line q{}, qq() and q!! is skipped';
 perl(Real::Module)
 EOM
 
+$out = qx{$^X $req $data/Shift.pm};
+is $out, <<'EOM', '<< shifts and regexes are not heredocs';
+perl(After::Shift)
+EOM
+
 done_testing;
