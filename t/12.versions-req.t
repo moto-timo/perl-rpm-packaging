@@ -10,23 +10,23 @@ my $data = "$Bin/data/req";
 
 my $exp = <<'EOM';
 perl(Example1)
-perl(Example2) = 3.14
-perl(Example3) = 1.2
+perl(Example2) >= 3.14
+perl(Example3) >= 1.2
 EOM
 
 my $exp_normal = <<'EOM';
 perl(Example1)
-perl(Example2) = 3.140.0
-perl(Example3) = 1.200.0
+perl(Example2) >= 3.140.0
+perl(Example3) >= 1.200.0
 EOM
 
 my $exp_perln = <<'EOM';
 perl(Example1)
 perln(Example1)
-perl(Example2) = 3.14
-perln(Example2) = 3.140.0
-perl(Example3) = 1.2
-perln(Example3) = 1.200.0
+perl(Example2) >= 3.14
+perln(Example2) >= 3.140.0
+perl(Example3) >= 1.2
+perln(Example3) >= 1.200.0
 EOM
 
 my $file1 = "$data/versions/Module.pm";

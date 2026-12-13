@@ -9,12 +9,12 @@ my $data = "$Bin/data/req";
 
 subtest basic => sub {
     my $exp = <<'EOM';
-perl(Example) = 3.15
+perl(Example) >= 3.15
 EOM
     if ($] < 5.010) { # uncoverable branch true
         # perl 5.18 does not have version.pm
         $exp = <<'EOM'; # uncoverable statement
-perl(Example) = 3.14
+perl(Example) >= 3.14
 EOM
     }
 

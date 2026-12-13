@@ -14,7 +14,7 @@ Extra::Module2
 perl >= 0:5.008009
 perl >= 1:5.10
 perl(Example2)
-perl(Example::Module) = 1
+perl(Example::Module) >= 1
 perl(Exporter)
 perl(Parent::Class)
 perl(base)
