@@ -159,13 +159,33 @@ sub process_file {
         last;
       }
 
-      # Find the start of a HEREDOC
-      if (m/<<\s*[\"\'](\w+)[\"\']\s*;\s*$/) {
+      # skip the rest of a multi-line q{} quoted section - just hope we
+      # don't have the closing delimiter within the quote. The line that
+      # opens it is still processed (e.g. "package Foo; my $s = q{").
+      if (m/^.*\Wq[qxwr]?\s*([{([#|!\/])[^})\]#|!\/]*$/) {
+        my ($tag, $line) = ($1, $_);
+        $tag =~ tr/{\(\[\#|!\//})]#|!\//;
+        $tag = quotemeta($tag);
+        while (<FILE>) {
+          last if m/$tag/;
+        }
+        $_ = $line;
+      }
+
+      # Find the start of a HEREDOC: <<EOT, <<\EOT, <<"EOT", <<'' and the
+      # like, outside of quotes and q{} strings; <<12 is a bitwise shift
+      if (((m/^\s*(?:'[^']*?'|"[^"]*?"|[^"'#]*?)*?[^"'#<@]<<[\\]?(\w+)(?=[\s;,)]|$)/ &&
+            ($1 !~ m/^\d+$/)) ||
+           m/^\s*(?:'[^']*?'|"[^"]*?"|[^"'#]*?)*?[^"'#<@]<<\s*('[^']*?'|"[^"]*?"|`[^`]*?`)\s*/
+          ) &&
+          ! m/q[qxwr]?\s*[{([#|!\/][^})\]#|!\/]*?<<[^<]/
+         ) {
         $inheredoc = $1;
+        $inheredoc =~ s/['"`]//g;
       }
     } else {
       # We're in a HEREDOC; continue until the end of it
-      if (m/^$inheredoc\s*$/) {
+      if (m/^\Q$inheredoc\E\s*$/) {
         $inheredoc = undef;
       }
       next;

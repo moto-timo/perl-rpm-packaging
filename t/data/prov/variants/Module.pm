@@ -57,10 +57,9 @@ our $VERSION = 15;
 package Example5;
 our $VERSION = 1.5;
 
-# TODO support bare heredocs
-# my $here1 = <<EOM;
-# our $VERSION = 17;
-#EOM
+my $here1 = <<EOM;
+our $VERSION = 17;
+EOM
 
 my $here2 = <<'EOM2';
 our $VERSION = 18;

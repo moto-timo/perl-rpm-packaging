@@ -42,4 +42,19 @@ perl(Xi)
 perl(Zeta) = 1.01
 EOM
 
+$out = qx{$^X $prov $Bin/data/req/fedora/heredoc.pm};
+is $out, <<'EOM', 'perl.prov skips heredocs and q{} strings';
+perl(More::Then::Two::MarkP)
+perl(Not::In::HeredocP)
+perl(THATP)
+EOM
+
+# Not in Fedora's test data: shifts and a regex that are not heredocs,
+# and a package declared on the line that opens a q{} string
+$out = qx{$^X $prov $data/quoting.pm 2>&1};
+is $out, <<'EOM', '<< shifts and regexes are not heredocs';
+perl(Not::Heredoc) = 1.00
+perl(Quoted::Start)
+EOM
+
 done_testing;
