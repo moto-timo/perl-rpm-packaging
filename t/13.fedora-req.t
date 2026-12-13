@@ -12,6 +12,18 @@ my $req = "$Bin/../scripts/perl.req";
 my $data = "$Bin/data/req/fedora";
 
 my %exp = (
+    # Fedora expects only Mouse and Mouse::Role; the names here follow how
+    # Any::Moose expands its argument. The last two lines of the data are
+    # not from Fedora.
+    anymoose => <<'EOM',
+perl(Any::Moose) >= 0.18
+perl(Mouse)
+perl(Mouse::Alpha)
+perl(Mouse::Role)
+perl(Mouse::Role::Alpha)
+perl(Mouse::Util::TypeConstraints)
+perl(MouseX::Types)
+EOM
     basic => <<'EOM',
 perl >= 0:5.006_001
 perl >= 1:5.010

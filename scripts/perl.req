@@ -434,6 +434,20 @@ sub process_file {
         next;
       }
 
+      # use Any::Moose dependencies: Mouse, or the Mouse module named the
+      # way Any::Moose expands it ('Role' => Mouse::Role,
+      # 'X::Types' => MouseX::Types, '::Util' => Mouse::Util)
+      if ($statement eq "use" && $module eq "Any::Moose") {
+        add_require($module, $version);
+        my @names = defined($list) ? split(' ', $list) : ();
+        add_require('Mouse', undef) unless @names;
+        foreach my $name (@names) {
+          $name =~ s/^X::/MouseX::/ || $name =~ s/^(?:::)?/Mouse::/;
+          add_require($name, undef);
+        }
+        next;
+      }
+
       add_require($module, $version);
     }
 
