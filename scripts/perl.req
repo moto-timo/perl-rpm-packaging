@@ -45,11 +45,13 @@ eval { require version; $HAVE_VERSION = 1; };
 
 my $normalversion = 0;
 my $perln = 0;
+my $indentedrequire = 0;
 
 while ("@ARGV") {
   if ($ARGV[0] =~ /^--/) {
     $normalversion = 1 if $ARGV[0] eq "--normalversion"; # use normal form in perl(xxx)
     $perln = 1 if $ARGV[0] eq "--perln";                 # use perln(xxx) and perl(xxx)
+    $indentedrequire = 1 if $ARGV[0] eq "--indentedrequire"; # also report indented require
     shift @ARGV;
   } else {
     last;
@@ -289,9 +291,10 @@ sub process_file {
       # we only consider require statements that are flushed against
       # the left edge. any other require statements give too many
       # false positives, as they are usually inside of an if statement
-      # as a fallback module or a rarely used option
+      # as a fallback module or a rarely used option. --indentedrequire
+      # reports them anyway, e.g. for lazy loads inside subs.
 
-      ($whitespace ne "" && $statement eq "require") && next;
+      ($whitespace ne "" && $statement eq "require" && !$indentedrequire) && next;
 
       # if there is some interpolation of variables just skip this
       # dependency, we do not want
